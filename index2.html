@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1e2f2c">
+<base href="img/">
+<title>Олег &amp; Алиса — Приглашение (v2)</title>
+<style>
+  :root{
+    --fir:#1e2f2c; --fir-d:#14201d; --fir-l:#283a35; --ink:#2f3a26; --olive:#5a6b3b; --gold:#9b8f66;
+    --ew: min(90vw, 460px); --eh: calc(var(--ew) / 1.448);
+    --big: min(88vh, 1100px);          /* НАТУРАЛЬНЫЙ крупный размер листа — чтобы зум был чётким */
+    --sbig: min(46vh, 520px);          /* натуральный размер печати */
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; height:100%; }
+  body{
+    font-family:"Book Antiqua","Palatino Linotype",Palatino,Georgia,serif; color:var(--ink);
+    background: radial-gradient(135% 105% at 50% -12%, #f8f4ec 0%, #ece4d3 55%, #e0d6b8 100%);
+    min-height:100dvh; overflow:hidden; user-select:none; -webkit-user-select:none; touch-action:none;
+  }
+  .leaf{ position:fixed; pointer-events:none; z-index:0; width:min(26vw,270px); opacity:.9; transform-origin:center; }
+  .leaf.tl{ top:-70px; left:91px; transform:rotate(120deg); }
+  .leaf.br{ bottom:-42px; right:43px; transform:rotate(-35deg); }
+  @media (max-width:560px){ .leaf{ width:40vw; opacity:.72; } .leaf.tl{ top:-46px; left:52px; } .leaf.br{ bottom:-26px; right:30px; } }
+
+  .hint{ position:fixed; bottom:4vh; left:0; right:0; text-align:center; z-index:60;
+    font-size:clamp(13px,3.6vw,16px); color:#6d6647; font-style:italic; padding:0 20px; transition:opacity .4s; }
+  .hint b{ color:var(--olive); font-style:normal; }
+
+  /* ---------- конверт (как в v1) ---------- */
+  .stage{ position:fixed; inset:0; }
+  .envelope{ position:absolute; left:50%; top:56%; width:var(--ew); height:var(--eh); transform:translate(-50%,-50%); }
+  .envelope::after{ content:''; position:absolute; left:50%; bottom:-16px; width:80%; height:22px;
+    transform:translateX(-50%); filter:blur(7px); background:radial-gradient(ellipse,rgba(12,20,16,.5),transparent 70%); }
+  .env-open{ position:absolute; left:0; bottom:0; width:100%; z-index:1; aspect-ratio:3446/4236; opacity:0;
+    background:url("Opened_Back+Front.png") bottom center/100% 100% no-repeat; transition:opacity .5s ease; }
+  .env-pocket{ position:absolute; left:0; bottom:0; width:100%; z-index:3; aspect-ratio:3446/2426;
+    background:url("Front_Pt_Shad.png") bottom center/100% 100% no-repeat; }
+  .env-flap{ position:absolute; left:0; top:0; width:100%; z-index:8; aspect-ratio:3446/2373;
+    background:var(--fir) url("Front_Closed.png") top center/100% auto no-repeat;
+    clip-path:polygon(0 0,100% 0,50% 63%); transform-origin:top center; transform:rotateX(0deg);
+    transition:transform .55s cubic-bezier(.6,.04,.24,1), opacity .4s ease; }
+  .env-closed{ position:absolute; inset:0; z-index:9; border-radius:4px; cursor:grab;
+    background:var(--fir) url("Front_Closed.png") center/100% 100% no-repeat; transition:opacity .4s ease; }
+  body.dragging .env-open, body.dragging .env-flap, body.dragging .env-closed{ transition:none!important; }
+  body.s-open .env-closed{ opacity:0; pointer-events:none; }
+  body.s-open .env-open{ opacity:1; }
+  body.s-open .env-flap{ transform:rotateX(165deg); opacity:0; }
+
+  /* ---------- элементы (листы/калька/печать) ---------- */
+  .item{ position:fixed; left:50%; top:42%; z-index:20; opacity:0; pointer-events:none;
+    transform-origin:center;
+    transition:transform .75s cubic-bezier(.2,.7,.2,1), opacity .5s ease; }
+  .item img{ image-rendering:auto; }
+  .item.inv, .item.kalka{ width:calc(var(--big)*.708); height:var(--big); }
+  .item.det{ width:calc(var(--big)*.707*.708); height:calc(var(--big)*.707); }
+  .item.seal{ width:var(--sbig); height:var(--sbig); }
+  .item img{ width:100%; height:100%; object-fit:cover; display:block; border-radius:6px; }
+  .item.inv img, .item.det img{ box-shadow:0 10px 26px rgba(35,45,25,.4); }
+  .item.seal img{ border-radius:50%; object-fit:contain; filter:drop-shadow(0 3px 4px rgba(8,14,8,.8)); }
+  .item.clickable{ pointer-events:auto; cursor:pointer; }
+  .item.zoomed{ cursor:grab; }
+  .item.zoomed.grabbing{ cursor:grabbing; }
+  /* калька-карточка */
+  .kalka-face{ position:relative; width:100%; height:100%; border-radius:6px; overflow:hidden;
+    background:rgba(247,250,245,.42); box-shadow:0 10px 26px rgba(40,55,35,.32); }
+  .kalka-face::before{ content:''; position:absolute; inset:-25%; opacity:.55; transform:rotate(-90deg);
+    background:url("kalka.png") center/cover no-repeat; }
+  .kalka-face::after{ content:''; position:absolute; top:0; bottom:0; left:47%; width:12%;
+    background:rgba(249,251,247,.28); border-left:1px solid rgba(120,140,110,.28); }
+
+  .overlay{ position:fixed; inset:0; z-index:100; background:rgba(18,24,18,.55); opacity:0; pointer-events:none; transition:opacity .5s ease; }
+  .overlay.on{ opacity:1; pointer-events:auto; cursor:zoom-out; }
+  .closebtn{ position:fixed; top:14px; right:18px; z-index:130; width:44px; height:44px; border-radius:50%;
+    border:1px solid rgba(255,255,255,.5); background:rgba(255,255,255,.14); color:#fff; font-size:26px; line-height:1;
+    cursor:pointer; opacity:0; pointer-events:none; transition:opacity .4s ease; }
+  .closebtn.on{ opacity:.9; pointer-events:auto; }
+</style>
+</head>
+<body class="s-closed">
+
+  <img class="leaf tl" src="11.png" alt="" onerror="this.remove()">
+  <img class="leaf br" src="22.png" alt="" onerror="this.remove()">
+
+  <div class="stage">
+    <div class="envelope" id="envelope">
+      <div class="env-open"></div>
+      <div class="env-pocket"></div>
+      <div class="env-flap"></div>
+      <div class="env-closed" id="envClosed"></div>
+    </div>
+    <div class="item inv"  data-k="inv"><img src="invitation.jpg" alt="Приглашение" onerror="this.style.display='none'"></div>
+    <div class="item det"  data-k="det"><img src="details.jpg" alt="Детали" onerror="this.style.display='none'"></div>
+    <div class="item kalka" data-k="kalka"><div class="kalka-face"></div></div>
+    <div class="item seal" data-k="seal"><img src="seal.png" alt="Печать" onerror="this.style.display='none'"></div>
+    <div class="overlay" id="overlay"></div>
+  </div>
+
+  <button class="closebtn" id="closebtn" aria-label="Закрыть">×</button>
+  <div class="hint" id="hint">Потяните клапан конверта вверх&nbsp;✉</div>
+
+<script>
+(function(){
+  const body=document.body, envelope=document.getElementById('envelope'), envClosed=document.getElementById('envClosed');
+  const envFlap=document.querySelector('.env-flap'), envOpen=document.querySelector('.env-open');
+  const overlay=document.getElementById('overlay'), closebtn=document.getElementById('closebtn'), hint=document.getElementById('hint');
+  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+
+  // раскладки: dx,dy — сдвиг от точки (50%,42%) в px; r — поворот; s — масштаб
+  const ITEMS = [...document.querySelectorAll('.item')].map(el=>{
+    const k=el.dataset.k;
+    const D={
+      inv:  {bundle:{dx:0,dy:0,r:0,s:.46},    fan:{dx:-58,dy:-14,r:-8,s:.37}},
+      det:  {bundle:{dx:0,dy:46,r:0,s:.45},   fan:{dx:66,dy:2,r:9,s:.34}},
+      kalka:{bundle:{dx:0,dy:0,r:-1,s:.47},   fan:{dx:-172,dy:6,r:-20,s:.40}},
+      seal: {bundle:{dx:0,dy:0,r:0,s:.25},    fan:{dx:190,dy:28,r:14,s:.25}},
+    }[k];
+    return {el,k,bundle:D.bundle,fan:D.fan};
+  });
+  function zFor(it){ if(it===zoomed)return 110; if(it.k==='inv')return 21; if(it.k==='det')return 22; if(it.k==='seal')return 25; return state==='fan'?19:24; }
+  function setZ(){ ITEMS.forEach(it=> it.el.style.zIndex=zFor(it)); }
+
+  let state='closed';          // closed | open | fan
+  let zoomed=null, zst=null, baseS=1;
+
+  function homeTransform(it){
+    const m = state==='fan' ? it.fan : it.bundle;
+    let dy=m.dy, op=1;
+    if(state==='closed'){ dy=m.dy+150; op=0; }
+    it.el.style.opacity=op;
+    return `translate(calc(-50% + ${m.dx}px), calc(-50% + ${dy}px)) rotate(${m.r}deg) scale(${m.s})`;
+  }
+  function zoomTransform(){
+    return `translate(calc(-50% + ${zst.px}px), calc(-50% + 8vh + ${zst.py}px)) scale(${baseS*zst.s}) rotateX(${zst.rx}deg) rotateY(${zst.ry}deg)`;
+  }
+  function drawItem(it,anim){
+    it.el.style.transition = (anim===false) ? 'none' : 'transform .75s cubic-bezier(.2,.7,.2,1), opacity .5s ease';
+    it.el.style.transform = (it===zoomed) ? zoomTransform() : homeTransform(it);
+  }
+  function pointerRules(){
+    ITEMS.forEach(it=>{
+      it.el.classList.remove('clickable');
+      if(zoomed){ /* только зумленный ловит события */ }
+      else if(state==='open' && it.k==='seal') it.el.classList.add('clickable');
+      else if(state==='fan') it.el.classList.add('clickable');
+    });
+  }
+  function drawAll(anim){ ITEMS.forEach(it=>drawItem(it,anim)); pointerRules(); setZ(); }
+
+  /* ---------- КЛИК-И-ДРЭГ открытие конверта ---------- */
+  let down=false, sy=0, p=0, moved=false;
+  function setP(p){
+    envClosed.style.opacity = 1 - Math.min(1,p*1.7);
+    envFlap.style.transform = 'rotateX('+(p*165)+'deg)';
+    envFlap.style.opacity = String(1 - Math.max(0,(p-0.7)/0.3));
+    envOpen.style.opacity = String(Math.min(1,p*1.25));
+  }
+  function clearEnv(){ [envClosed,envFlap,envOpen].forEach(el=>{el.style.opacity='';el.style.transform='';}); }
+  function openDone(){ if(state!=='closed')return; state='open'; body.classList.remove('s-closed'); body.classList.add('s-open'); clearEnv();
+    drawAll(true); hint.innerHTML='Нажмите на <b>печать</b>'; }
+  envelope.addEventListener('pointerdown', e=>{ if(state!=='closed')return; down=true; sy=e.clientY; p=0; moved=false;
+    body.classList.add('dragging'); try{envelope.setPointerCapture(e.pointerId);}catch(_){}});
+  window.addEventListener('pointermove', e=>{ if(!down)return; p=Math.max(0,Math.min(1,(sy-e.clientY)/170)); if(p>0.03)moved=true; setP(p); });
+  window.addEventListener('pointerup', ()=>{ if(!down)return; down=false; body.classList.remove('dragging');
+    if(p>0.32) openDone(); else clearEnv(); setTimeout(()=>{moved=false;},60); });
+  envClosed.addEventListener('click', ()=>{ if(state==='closed' && !moved) openDone(); });
+
+  /* ---------- РАЗВОРОТ В ВЕЕР (по клику на печать) ---------- */
+  function goFan(){
+    if(state!=='open')return; state='fan';
+    // печать уезжает первой, затем листы, затем калька
+    const delay={seal:0, inv:.14, det:.2, kalka:.32};
+    ITEMS.forEach(it=>{ it.el.style.transitionDelay=(delay[it.k]||0)+'s'; });
+    drawAll(true);
+    setTimeout(()=>ITEMS.forEach(it=> it.el.style.transitionDelay=''), 900);
+    hint.innerHTML='Нажмите на любой элемент, чтобы рассмотреть';
+  }
+
+  /* ---------- ЗУМ ЭЛЕМЕНТА (тот же элемент едет в центр) ---------- */
+  function openZoom(it){
+    if(state!=='fan' || zoomed) return;
+    zoomed=it; zst={rx:0,ry:0,s:1,px:0,py:0};
+    baseS = 1;   // элементы уже в натуральном крупном размере → зум = 1:1, чётко
+    it.el.classList.add('zoomed'); it.el.classList.add('clickable'); setZ();
+    overlay.classList.add('on'); closebtn.classList.add('on');
+    drawItem(it,true);
+    hint.style.opacity='0';
+  }
+  function closeZoom(){
+    if(!zoomed)return; const it=zoomed; zoomed=null;
+    it.el.classList.remove('zoomed','grabbing');
+    overlay.classList.remove('on'); closebtn.classList.remove('on');
+    drawItem(it,true);
+    setTimeout(setZ, 600);
+    hint.style.opacity='';
+  }
+  ITEMS.forEach(it=> it.el.addEventListener('click', e=>{
+    if(zoomed) return;                       // клик по зумленному не закрывает (закрытие — фон/крестик)
+    if(state==='open' && it.k==='seal'){ goFan(); return; }
+    if(state==='fan'){ openZoom(it); }
+  }));
+  overlay.addEventListener('click', closeZoom);
+  closebtn.addEventListener('click', closeZoom);
+  window.addEventListener('keydown', e=>{ if(e.key==='Escape') closeZoom(); });
+
+  /* вращение / приближение зумленного элемента */
+  const pts=new Map(); let mode=null, last=null, pinch0=null, movd=0;
+  function dist(a,b){ return Math.hypot(a.x-b.x,a.y-b.y); }
+  function onDown(e){ if(!zoomed || !zoomed.el.contains(e.target))return; const el=zoomed.el; pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    el.classList.add('grabbing'); try{el.setPointerCapture(e.pointerId);}catch(_){}
+    if(pts.size===1){ mode=zst.s>1?'pan':'tilt'; last={x:e.clientX,y:e.clientY}; movd=0; }
+    else if(pts.size===2){ mode='pinch'; const a=[...pts.values()]; pinch0={d:dist(a[0],a[1]),s:zst.s}; } }
+  function onMove(e){ if(!zoomed||!pts.has(e.pointerId))return; pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(mode==='pinch'&&pts.size>=2){ const a=[...pts.values()]; zst.s=clamp(pinch0.s*dist(a[0],a[1])/pinch0.d,1,2.6); drawItem(zoomed,false); return; }
+    if(pts.size!==1||!last)return; const dx=e.clientX-last.x, dy=e.clientY-last.y; last={x:e.clientX,y:e.clientY}; movd+=Math.abs(dx)+Math.abs(dy);
+    if(mode==='pan'){ zst.px+=dx; zst.py+=dy; } else { zst.ry=clamp(zst.ry+dx*.3,-42,42); zst.rx=clamp(zst.rx-dy*.3,-42,42); }
+    drawItem(zoomed,false); }
+  function onUp(e){ pts.delete(e.pointerId); if(zoomed&&!pts.size) zoomed.el.classList.remove('grabbing'); if(pts.size<2)pinch0=null; if(!pts.size)mode=null; }
+  window.addEventListener('pointerdown',onDown); window.addEventListener('pointermove',onMove); window.addEventListener('pointerup',onUp);
+  window.addEventListener('wheel', e=>{ if(!zoomed)return; e.preventDefault(); zst.s=clamp(zst.s*(1-e.deltaY*.0015),1,2.6); if(zst.s===1){zst.px=0;zst.py=0;} drawItem(zoomed,false); }, {passive:false});
+  ITEMS.forEach(it=> it.el.addEventListener('dblclick', ()=>{ if(zoomed===it){ zst={rx:0,ry:0,s:1,px:0,py:0}; drawItem(it,true); } }));
+
+  drawAll(false);   // стартовое (закрытое) состояние
+})();
+</script>
+</body>
+</html>
